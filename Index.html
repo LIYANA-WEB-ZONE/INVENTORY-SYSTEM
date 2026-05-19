@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Inventory Portal</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); min-height: 100vh; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 500px; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); align-self: flex-start; margin-top: 20px; }
+        h2 { text-align: center; color: #1a73e8; font-weight: 700; margin-bottom: 25px; }
+        .form-group { background: #f9f9f9; padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #eee; }
+        label { font-weight: bold; margin-bottom: 8px; display: block; color: #555; }
+        input[type="text"] { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; box-sizing: border-box; transition: 0.3s; }
+        input[type="text"]:focus { border-color: #1a73e8; outline: none; }
+        input[type="file"] { margin-top: 5px; font-size: 13px; }
+        button { width: 100%; padding: 14px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; font-size: 15px; }
+        .btn-search { background-color: #34a853; color: white; }
+        .btn-submit { background-color: #1a73e8; color: white; }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        .data-card { background: #fff; border-left: 5px solid #1a73e8; padding: 15px; border-radius: 8px; margin-top: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); font-size: 14px; line-height: 1.6; }
+        .img-link { display: inline-block; background: #e8f0fe; color: #1a73e8; padding: 4px 10px; border-radius: 4px; text-decoration: none; font-weight: bold; margin: 5px 5px 0 0; font-size: 12px; }
+        hr { border: 0; height: 1px; background: #eee; margin: 25px 0; }
+        
+        /* Popup එක උඩට ගන්න විශේෂ CSS */
+        .swal2-popup-custom {
+            margin-bottom: 150px !important; /* මැද සිට මඳක් ඉහළට තල්ලු කරයි */
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Inventory System</h2>
+
+    <div class="form-group">
+        <label>උපකරණ යෙදවුම් දත්ත සොයන්න</label>
+        <input type="text" id="srchInput" placeholder="උපකරණ අංකය යොදන්න">
+        <button class="btn-search" onclick="findData()">VIEW HISTORY</button>
+        <div id="results"></div>
+    </div>
+
+    <hr>
+
+    <div class="form-group">
+        <label>නව උපකරණ දත්ත ඇතුළත් කරන්න</label>
+        <input type="text" id="itemNum" placeholder="උපකරණ අංකය" style="margin-bottom:10px">
+        <input type="text" id="issuedBy" placeholder="ලබා දුන් අයගේ නම" style="margin-bottom:10px">
+        <input type="text" id="recipient" placeholder="ලබා ගත් අයගේ නම" style="margin-bottom:10px">
+        <input type="text" id="location" placeholder="රැගෙන ගිය ස්තානය" style="margin-bottom:10px">
+        <label style="font-size: 12px; color: #888;">ඡායා රූප තෝරන්න:</label>
+        <input type="file" id="photos" accept="image/*" multiple>
+        <button class="btn-submit" id="saveBtn" onclick="uploadData()">SAVE RECORD</button>
+    </div>
+</div>
+
+<script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwxHPTaaZcL_bBUrraxb-0XeLTnf1zDIN2_BQD3jcfJJMO1RkPcHKhpvYWIK1Z4uHYOcw/exec";
+
+    // Popup settings එක තැනක නිර්වචනය කිරීම
+    const swalConfig = {
+        width: '300px', // පෙට්ටිය පොඩි කිරීම
+        customClass: { popup: 'swal2-popup-custom' },
+        buttonsStyling: true
+    };
+
+    function findData() {
+        const val = document.getElementById('srchInput').value.trim();
+        const resDiv = document.getElementById('results');
+        if(!val) {
+            Swal.fire({...swalConfig, title: 'අවධානය!', text: 'අංකය ඇතුළත් කරන්න.', icon: 'warning'});
+            return;
+        }
+        
+        resDiv.innerHTML = "<p style='text-align:center;'>Searching...</p>";
+        
+        fetch(WEB_APP_URL + "?search=" + encodeURIComponent(val))
+        .then(response => response.json())
+        .then(data => {
+            if(data.length === 0) {
+                resDiv.innerHTML = "";
+                Swal.fire({...swalConfig, title: 'නැත!', text: 'දත්ත හමු වුණේ නැත.', icon: 'error'});
+                return;
+            }
+            let html = "";
+            data.forEach(record => {
+                html += `<div class="data-card">
+                    📅 <b>Date:</b> ${record.dateTime}<br>
+                    👤 <b>By:</b> ${record.issuedBy} | <b>To:</b> ${record.recipient}<br>
+                    📍 <b>Loc:</b> ${record.location}<br>
+                    ${record.photos.map((link, i) => `<a href="${link}" target="_blank" class="img-link">Photo ${i+1}</a>`).join("")}
+                </div>`;
+            });
+            resDiv.innerHTML = html;
+        })
+        .catch(() => {
+            Swal.fire({...swalConfig, title: 'දෝෂයක්!', text: 'සෙවීම අසාර්ථකයි.', icon: 'error'});
+        });
+    }
+
+    async function uploadData() {
+        const item = document.getElementById('itemNum').value;
+        const files = document.getElementById('photos').files;
+        const btn = document.getElementById('saveBtn');
+
+        if(!item || files.length === 0) {
+            Swal.fire({...swalConfig, title: 'අසම්පූර්ණයි!', text: 'විස්තර ඇතුළත් කරන්න.', icon: 'info'});
+            return;
+        }
+        
+        Swal.fire({
+            ...swalConfig,
+            title: 'සේව් කරනවා...',
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        let imageList = [];
+        for (let file of files) {
+            const b64 = await new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.readAsDataURL(file);
+            });
+            imageList.push(b64);
+        }
+
+        fetch(WEB_APP_URL, {
+            method: "POST",
+            body: JSON.stringify({
+                itemNum: item,
+                issuedBy: document.getElementById('issuedBy').value,
+                recipient: document.getElementById('recipient').value,
+                location: document.getElementById('location').value,
+                images: imageList
+            }),
+            mode: "no-cors"
+        }).then(() => {
+            Swal.fire({
+                ...swalConfig,
+                title: 'සාර්ථකයි!',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+            }).then(() => {
+                location.reload();
+            });
+        }).catch(() => {
+            Swal.fire({...swalConfig, title: 'අසාර්ථකයි!', text: 'දෝෂයක් ඇති විය.', icon: 'error'});
+        });
+    }
+</script>
+
+</body>
+</html>
